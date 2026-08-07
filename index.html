@@ -87,6 +87,18 @@
   .give-card h3{color:var(--navy);font-size:1.25rem;margin-bottom:.4rem}
   .give-card .sub{font-size:.95rem;color:var(--muted);margin-bottom:1.4rem}
   #paypal-donate{display:flex;justify-content:center;min-height:52px}
+  .amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-bottom:.9rem}
+  .amounts button{padding:.65rem 0;border:2px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit}
+  .amounts button.on{background:var(--navy);color:#fff}
+  .amount-other{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem}
+  .amount-other label{font-size:.9rem;color:var(--muted)}
+  .amount-other input{flex:1;padding:.55rem .7rem;border:2px solid #cdd9e3;border-radius:8px;font-size:1rem;font-family:inherit;min-width:0}
+  .amount-other input:focus{outline:none;border-color:var(--navy)}
+  .fee-cover{display:flex;gap:.6rem;align-items:flex-start;text-align:left;background:#f4f8fb;border-radius:8px;padding:.8rem .9rem;margin-bottom:1.1rem;font-size:.9rem;color:var(--ink)}
+  .fee-cover input{margin-top:.2rem;accent-color:var(--navy);width:1.05rem;height:1.05rem;flex:none}
+  .fee-cover .fee-amt{font-weight:700;color:var(--navy)}
+  .give-total{font-size:.95rem;color:var(--muted);margin-bottom:1rem}
+  .give-total strong{color:var(--navy);font-size:1.05rem}
   .give-points{list-style:none;margin:1.4rem 0 0;text-align:left;font-size:.92rem;color:var(--muted);font-family:'Segoe UI',system-ui,sans-serif}
   .give-points li{padding:.3rem 0 .3rem 1.6rem;position:relative}
   .give-points li::before{content:'✓';position:absolute;left:.2rem;color:var(--amber-dark);font-weight:700}
@@ -213,7 +225,7 @@
         <div class="eyebrow">Our Story</div>
         <h2>A lifetime of ministry, poured into Haiti</h2>
         <p>After decades of pastoring churches from Maine to Alaska to Southern California, Harold and Natalie Bither could have retired quietly. Instead, a friendship with a Haitian pastor changed everything. They founded Haiti Endowment Fund and gave the rest of their lives to the people of the Central Plateau.</p>
-        <p>Today HEF continues just as it began: an all-volunteer ministry with <strong>no paid U.S. staff</strong>, working through trusted Haitian pastors and leaders who live and serve in their own communities. Their churches, schools, and daily feeding programs run every day — rain or shine, in good seasons and hard ones.</p>
+        <p>Today HEF continues just as it began: working through trusted Haitian pastors and leaders who live and serve in their own communities. Their churches, schools, and daily feeding programs run every day — rain or shine, in good seasons and hard ones.</p>
         <div class="verse">"Teach me your way, O LORD, that I may walk in your truth… I give thanks to you, O Lord my God, with my whole heart." — Psalm 86:11–12</div>
         <p>We are an evangelical Christian ministry — you can read our full <a href="https://www.haitiendowmentfund.org/statement-of-faith" target="_blank" rel="noopener">Statement of Faith</a>.</p>
       </div>
@@ -224,14 +236,29 @@
     <div class="wrap">
       <div class="eyebrow" style="color:#ffd97a">Give</div>
       <h2>More than 95 cents of every dollar goes directly to the people of Haiti</h2>
-      <p class="lead">With no paid U.S. staff, your gift becomes hot meals, teachers' salaries, medicine, and clean water — this week, not someday.</p>
+      <p class="lead">Your gift becomes hot meals, teachers' salaries, medicine, and clean water — this week, not someday.</p>
 
       <div class="give-card">
         <h3>Give securely online</h3>
         <p class="sub">No account needed — give with any debit or credit card. You'll stay right on this page.</p>
+        <div class="amounts" id="amounts">
+          <button type="button" data-amt="25">$25</button>
+          <button type="button" data-amt="50" class="on">$50</button>
+          <button type="button" data-amt="100">$100</button>
+          <button type="button" data-amt="250">$250</button>
+        </div>
+        <div class="amount-other">
+          <label for="amt-other">Other amount:</label>
+          <input id="amt-other" type="number" min="1" step="1" placeholder="$" inputmode="decimal">
+        </div>
+        <label class="fee-cover">
+          <input type="checkbox" id="fee-cover" checked>
+          <span>Add <span class="fee-amt" id="fee-amt">$1.99</span> to cover processing fees so <strong>100% of my gift reaches Haiti</strong></span>
+        </label>
+        <p class="give-total" id="give-total">Your total: <strong>$51.99</strong> &middot; Haiti receives: <strong>$50.00</strong></p>
         <div id="paypal-donate"></div>
         <ul class="give-points">
-          <li>Give one time, or check "monthly" to sustain the work</li>
+          <li>Give one time, or choose "monthly" at checkout to sustain the work</li>
           <li>No PayPal account required — card checkout available</li>
           <li>Tax-deductible — HEF is a 501(c)(3) nonprofit</li>
         </ul>
@@ -267,16 +294,79 @@
 
 <script src="https://www.paypalobjects.com/donate/sdk/donate-sdk.js" charset="UTF-8"></script>
 <script>
-  PayPal.Donation.Button({
-    env: 'production',
-    business: 'truebets5@gmail.com',
-    item_name: 'Haiti Endowment Fund',
-    image: {
-      src: 'https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif',
-      alt: 'Donate to Haiti Endowment Fund',
-      title: 'Donate to Haiti Endowment Fund'
+  // PayPal standard nonprofit rate; drop to 0.0199 / keep $0.49 once the confirmed-charity rate is approved
+  var FEE_PCT = 0.0289, FEE_FIXED = 0.49;
+
+  var gift = 50;
+  var amountBtns = document.querySelectorAll('#amounts button');
+  var otherInput = document.getElementById('amt-other');
+  var feeBox = document.getElementById('fee-cover');
+  var feeAmtEl = document.getElementById('fee-amt');
+  var totalEl = document.getElementById('give-total');
+
+  function grossUp(g){ return Math.round(((g + FEE_FIXED) / (1 - FEE_PCT)) * 100) / 100; }
+
+  function chargeTotal(){
+    if (!gift) return null;
+    return feeBox.checked ? grossUp(gift) : gift;
+  }
+
+  function renderButton(){
+    var el = document.getElementById('paypal-donate');
+    el.innerHTML = '';
+    var total = chargeTotal();
+    var cfg = {
+      env: 'production',
+      business: 'truebets5@gmail.com',
+      item_name: 'Haiti Endowment Fund' + (gift && feeBox.checked ? ' (donor covered processing fees)' : ''),
+      image: {
+        src: 'https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif',
+        alt: 'Donate to Haiti Endowment Fund',
+        title: 'Donate to Haiti Endowment Fund'
+      }
+    };
+    if (total){ cfg.amount = total.toFixed(2); cfg.currency = 'USD'; }
+    PayPal.Donation.Button(cfg).render('#paypal-donate');
+  }
+
+  function refresh(){
+    if (gift){
+      var fee = grossUp(gift) - gift;
+      feeAmtEl.textContent = '$' + fee.toFixed(2);
+      var total = chargeTotal();
+      totalEl.innerHTML = 'Your total: <strong>$' + total.toFixed(2) + '</strong> &middot; Haiti receives: <strong>$' +
+        (feeBox.checked ? gift.toFixed(2) : (gift - (grossUp(gift) - gift)).toFixed(2)) + '</strong>';
+    } else {
+      feeAmtEl.textContent = 'a little extra';
+      totalEl.innerHTML = 'Choose an amount above, or enter any amount at checkout.';
     }
-  }).render('#paypal-donate');
+    renderButton();
+  }
+
+  amountBtns.forEach(function(b){
+    b.addEventListener('click', function(){
+      amountBtns.forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+      otherInput.value = '';
+      gift = parseFloat(b.dataset.amt);
+      refresh();
+    });
+  });
+
+  var debounce;
+  otherInput.addEventListener('input', function(){
+    clearTimeout(debounce);
+    debounce = setTimeout(function(){
+      var v = parseFloat(otherInput.value);
+      amountBtns.forEach(function(x){ x.classList.remove('on'); });
+      gift = (v && v >= 1) ? Math.round(v * 100) / 100 : 0;
+      refresh();
+    }, 400);
+  });
+
+  feeBox.addEventListener('change', refresh);
+
+  refresh();
 </script>
 
 </body>
